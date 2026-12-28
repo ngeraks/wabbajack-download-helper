@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Wabbajack Download Helper",
+  "version": "1.0",
+  "description": "Unified Wabbajack Modlist & Download List with persistent session tracking.",
+  "permissions": ["downloads", "storage", "unlimitedStorage", "tabs", "history"],
+  "host_permissions": ["*://*/*"],
+  "action": {},
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*/*"],
+      "js": ["nexus_autoclick.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

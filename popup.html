@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Wabbajack Download List</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; margin: 0; padding: 6px;
+      background: #080808; color: #b0b0b0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden; display: flex; flex-direction: column; gap: 6px;
+    }
+
+    /* Bars & Controls */
+    .topbar, #folderWarningBanner {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; border-radius: 4px; gap: 10px; flex-wrap: wrap; flex: 0 0 auto;
+    }
+    .topbar { background: #0f1b2e; border: 1px solid #2b548f; }
+    #folderWarningBanner { display: none; background: #3b1818; border: 1px solid #b71c1c; color: #f5c6cb; font-size: 12px; }
+
+    .topbar-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .topbar-title { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-sub { font-size: 11px; color: #8a8a8a; }
+    .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    input, select, .btn {
+      background: #080808; border: 1px solid #325a94; color: #b0b0b0;
+      padding: 4px 8px; border-radius: 3px; font-family: inherit; font-size: 11px;
+    }
+    input { width: 170px; }
+    select { max-width: 180px; }
+    .btn { background: #182c49; cursor: pointer; white-space: nowrap; }
+    .btn:hover { background: #233f68; color: #fff; }
+    .btn-danger { background: #b71c1c; border-color: #ff5252; color: #fff; }
+    .btn-outline-danger { border-color: #b71c1c; display: none; }
+    .btn-muted { border-color: #555; }
+    .hidden-input { position: fixed; left: -9999px; opacity: 0; }
+
+    /* Live Box & Main List */
+    #liveBox {
+      display: none; flex-direction: column; gap: 3px; padding: 6px;
+      background: #0c121b; border: 1px solid #2b548f; border-radius: 4px;
+      max-height: 38vh; overflow-y: auto; flex: 0 0 auto;
+    }
+    #liveBox.has-items { display: flex; }
+    .live-header {
+      font-size: 11px; font-weight: 700; color: #7cc0ff;
+      padding: 0 4px 3px; border-bottom: 1px solid #1c2d47; margin-bottom: 2px;
+      display: flex; justify-content: space-between;
+    }
+    #list { display: flex; flex-direction: column; flex: 1 1 0; gap: 3px; overflow-y: auto; padding-right: 2px; }
+
+    /* Rows & Progress Fills */
+    .row {
+      position: relative; display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 10px; background: #14171c; border: 1px solid #242932; border-radius: 4px;
+      overflow: hidden; flex: 0 0 auto; min-height: 32px; gap: 12px; user-select: none;
+    }
+    .row:hover { border-color: #364559; }
+    .row.done { background: #101913; border-color: #1f3d26; }
+    .row.in-live { background: #121c16; border-color: #264d31; }
+    .row.pending { cursor: pointer; }
+    .row.pending:hover { border-color: #3a5f96; }
+    .row.queued { background: #121417; border-color: #2c3540; }
+    .row.stalled { border-color: #b8860b; }
+    .row.failed { border-color: #b71c1c; cursor: pointer; }
+
+    .fill { position: absolute; inset: 0 auto 0 0; background: #1b632c; transition: width 0.25s linear; z-index: 1; opacity: 0.55; }
+    .row.done .fill { background: #164722; opacity: 0.45; }
+    .row.queued .fill { background: #283545; }
+    .row.stalled .fill { background: #7a5901; }
+    .row.failed .fill { background: #611212; opacity: 0.65; }
+
+    .row-left, .row-right { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
+    .row-left { flex: 1; min-width: 0; }
+    .row-right { flex: 0 0 auto; }
+
+    .row-index { font-size: 11px; color: #6e7681; min-width: 38px; }
+    .row-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-status { font-size: 11px; font-weight: 700; color: #8a8a8a; white-space: nowrap; }
+    .row.done .row-status { color: #6ea878; }
+    .row.failed .row-status { color: #d97373; }
+    .row-speed { font-size: 11px; color: #8a8a8a; min-width: 82px; text-align: right; }
+    .row-size { font-size: 11px; color: #8a8a8a; min-width: 125px; text-align: right; }
+    .row-percent { font-size: 12px; font-weight: 800; min-width: 42px; text-align: right; }
+
+    /* Tags & Action Buttons */
+    .tag-folder, .tag-history, .tag-manual, .row-badge-live {
+      padding: 1px 6px; font-size: 10px; font-weight: 700; border-radius: 3px; white-space: nowrap;
+    }
+    .tag-folder, .row-badge-live { background: #153620; color: #8fd19e; border: 1px solid #2a693d; }
+    .tag-history { background: #192638; color: #8ab4f8; border: 1px solid #355887; }
+    .tag-manual { background: #262216; color: #c2b280; border: 1px solid #594e2c; }
+
+    .row-action-btn { padding: 2px 7px; font-size: 11px; font-family: inherit; background: #182c49; color: #b0b0b0; border: 1px solid #325a94; border-radius: 3px; cursor: pointer; }
+    .row-action-btn:hover { background: #233f68; color: #fff; }
+    .close-btn { background: rgba(0,0,0,0.55); color: #b0b0b0; border: 1px solid #8e2424; border-radius: 3px; font: 700 11px/1 inherit; padding: 2px 6px; cursor: pointer; }
+    .close-btn:hover { background: #b71c1c; color: #fff; }
+
+    .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; color: #666; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <input type="file" id="wabbajackInput" class="hidden-input" accept=".wabbajack,.zip">
+  <input type="file" id="folderInput" class="hidden-input" webkitdirectory directory>
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title" id="topbarTitle">Wabbajack Download List</div>
+      <div class="topbar-sub" id="topbarSub">Load a .wabbajack file or select your target downloads folder</div>
+    </div>
+    <div class="controls">
+      <select id="profileSelect" style="display:none;" title="Switch saved modlist profile"></select>
+      <label for="wabbajackInput" class="btn">Load .wabbajack</label>
+      <label for="folderInput" id="selectFolderBtn" class="btn">Select Downloads Folder</label>
+      <button id="topBraveSettingsBtn" class="btn">Brave Download Settings</button>
+      <input type="text" id="modSearchInput" placeholder="Filter mods by name...">
+      <select id="statusFilterSelect">
+        <option value="all">All Mods</option>
+        <option value="incomplete" selected>Missing from Folder</option>
+        <option value="history_only">In History Only</option>
+        <option value="active">Active &amp; Queued</option>
+        <option value="failed">Failed Only</option>
+        <option value="manual">Manual / Included</option>
+        <option value="done">In Folder / Included</option>
+      </select>
+      <button id="queueMissingBtn" class="btn">Queue All Missing</button>
+      <button id="stopQueueBtn" class="btn btn-outline-danger">Stop Queue</button>
+      <button id="deleteProfileBtn" class="btn btn-muted" title="Remove active modlist profile">Delete List</button>
+    </div>
+  </div>
+
+  <div id="folderWarningBanner">
+    <span id="folderWarningText">⚠️ Warning: Brave is downloading to a different folder!</span>
+    <div class="controls">
+      <button id="openBraveDownloadsSettingsBtn" class="btn btn-danger">Open Brave Download Settings</button>
+      <button id="dismissFolderWarningBtn" class="btn btn-muted">Ignore</button>
+    </div>
+  </div>
+
+  <div id="liveBox"></div>
+  <div id="list"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
